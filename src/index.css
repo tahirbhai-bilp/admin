@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-night-950 text-slate-200 font-sans antialiased;
+    overscroll-behavior-y: none;
+  }
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-night-850/90 border border-night-600/60 rounded-2xl shadow-card;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold
+      transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint-500/60
+      disabled:opacity-50 disabled:cursor-not-allowed select-none;
+  }
+  .btn-primary {
+    @apply btn bg-mint-500 text-night-950 hover:bg-mint-400 active:bg-mint-600;
+  }
+  .btn-ghost {
+    @apply btn bg-night-700/60 text-slate-200 hover:bg-night-600 border border-night-600;
+  }
+  .btn-danger {
+    @apply btn bg-red-500/10 text-red-300 border border-red-500/30 hover:bg-red-500/20;
+  }
+  .input {
+    @apply w-full rounded-xl bg-night-800 border border-night-500 px-3.5 py-2.5 text-sm text-slate-100
+      placeholder:text-slate-500 focus:outline-none focus:border-mint-500/70 focus:ring-2
+      focus:ring-mint-500/20 transition-colors;
+  }
+  .label {
+    @apply block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5;
+  }
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  }
+  .badge-used {
+    @apply badge bg-emerald-500/10 text-emerald-300 border border-emerald-500/30;
+  }
+  .badge-unused {
+    @apply badge bg-amber-500/10 text-amber-300 border border-amber-500/30;
+  }
+  .th {
+    @apply px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap;
+  }
+  .td {
+    @apply px-4 py-3 text-sm text-slate-300 align-middle;
+  }
+}
+
+/* Thin scrollbars for table containers */
+.scroll-slim::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.scroll-slim::-webkit-scrollbar-thumb {
+  background: #242c38;
+  border-radius: 8px;
+}
+.scroll-slim::-webkit-scrollbar-track {
+  background: transparent;
+}

@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // The caller has an ACTIVE profile in /admins.
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true;
+    }
+
+    function myRole() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isMaster() {
+      return isAdmin() && myRole() == 'master';
+    }
+
+    function isNormal() {
+      return isAdmin() && myRole() == 'admin';
+    }
+
+    function validSecretData() {
+      return request.resource.data.keys().hasOnly(['used', 'createdAt', 'usedAt', 'createdByUid', 'batchId'])
+        && request.resource.data.used == false
+        && request.resource.data.usedAt == null
+        && request.resource.data.createdByUid == request.auth.uid
+        && request.resource.data.createdAt is timestamp;
+    }
+
+    // ---------- System config (one-time master setup flag) ----------
+
+    match /config/{docId} {
+      allow get, list: if isAdmin();
+      allow create: if isMaster();
+      // Bootstrap: a signed-in user may flip initialized:false -> true exactly once
+      // when creating their own master admin profile for the first time.
+      allow update: if isMaster()
+        || (isSignedIn()
+            && request.resource.data.initialized == true
+            && resource.data.initialized == false);
+      allow delete: if false;
+    }
+
+    // ---------- Admin profiles ----------
+
+    match /admins/{uid} {
+      // Own profile, or master reads anyone.
+      allow get: if isSignedIn() && (request.auth.uid == uid || isMaster());
+      // Only master can list all admins (Admin Management screen).
+      allow list: if isMaster();
+
+      // One-time bootstrap create: only when NO master admin exists yet.
+      // request.resource must be a master profile under the caller's own UID.
+      allow create: if isMaster()
+        || (isSignedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == 'master'
+            && request.resource.data.active == true
+            && request.resource.data.email is string
+            && !exists(/databases/$(database)/documents/config/system));
+
+      // Master: full control. Admin: may not touch role/active/email at all.
+      allow update: if isMaster()
+        || (isSignedIn()
+            && request.auth.uid == uid
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.active == resource.data.active
+            && request.resource.data.email == resource.data.email);
+
+      allow delete: if false;
+    }
+
+    // ---------- Secrets (document ID = SHA-256 of the plaintext code) ----------
+
+    match /secrets/{hash} {
+      // Master reads everything. Normal admin reads ONLY own records.
+      // Legacy docs (no createdByUid) are visible to master only.
+      allow get, list: if isMaster()
+        || (isNormal()
+            && resource.data.createdByUid == request.auth.uid);
+
+      // Any active admin creates a secret under their own UID.
+      // The generate-while-unused business rule is enforced in the app by a
+      // server-side count check before writing.
+      allow create: if isAdmin() && validSecretData();
+
+      // Redemption/editing: master only. Normal admins are strictly read-only.
+      allow update: if isMaster();
+
+      allow delete: if isMaster();
+    }
+
+    // ---------- Default deny ----------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
